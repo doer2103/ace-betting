@@ -2,15 +2,26 @@
   "rules": {
     "game": {
       ".write": "root.child('secret').isString() && newData.child('key').isString() && newData.child('key').val() !== data.child('key').val() && newData.child('key').val().beginsWith(root.child('secret').val() + '|')",
-      "pub": { ".read": true }
+      "pub": {
+        ".read": true
+      }
     },
     "bets": {
       "$game": {
         ".read": true,
         "$match": {
-          "$team": {
-            ".write": "$game === root.child('game/pub/id').val() && root.child('game/pub/phase').val() === 'open' && now < root.child('game/pub/closeAt').val() && $match.beginsWith(root.child('game/pub/round').val() + '-') && newData.exists()",
-            ".validate": "$team.matches(/^[ABCD]$/) && $match.matches(/^[0-2]-[0-3]$/) && newData.isString() && newData.val().matches(/^[ABCD]$/)"
+          "$person": {
+            ".write": "$game === root.child('game/pub/id').val() && root.child('game/pub/phase').val() === 'open' && now < root.child('game/pub/closeAt').val() && $match.beginsWith(root.child('game/pub/round').val() + '-')",
+            ".validate": "$match.matches(/^[0-2]-[0-3]$/) && root.child('game/pub/people').hasChild($person) && newData.hasChildren(['p', 'n'])",
+            "p": {
+              ".validate": "newData.isString() && newData.val().matches(/^[ABCD]$/)"
+            },
+            "n": {
+              ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

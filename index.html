@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>전지훈련 베팅판</title>
-<meta name="claude:search" content="A phone betting board for a team tennis game. Each team taps the predicted winner of four matches per round before a timer closes, then a live scoreboard shows picks, results and coins. Lime header with a tennis ball mascot. A prediction game, pick'em or scoreboard.">
+<meta name="claude:search" content="A phone game for a tennis club camp. Everyone picks their name, stakes play chocolates on who wins each match before a timer closes, and a live ranking adds up gains, losses and team bonuses. Lime header with a tennis ball mascot. A prediction game or pick'em with play tokens.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 body{--ink:#14242b;--lime:#cfe342;--red:#d5302c;--line:#d3dde0;margin:0;background:#fff;color:var(--ink);color-scheme:light;font:16px/1.5 "Noto Sans KR",sans-serif;overflow-x:clip}
@@ -26,12 +26,16 @@ b[data-c]{display:inline-block;border-radius:6px;padding:1px 9px}
 .p{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p button{min-height:60px;font-size:19px}
 .p small{display:block;font-size:13px;font-weight:500;line-height:1.2}td{font-size:14px;word-break:keep-all}b.n{padding:1px 5px;font-size:13px}
 textarea{font:inherit;width:100%;min-height:330px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;margin:6px 0 8px}
+.ppl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.purse{display:flex;justify-content:space-between;align-items:center;background:var(--lime);border-radius:10px;padding:12px 16px;margin-top:12px;font-weight:500}.purse strong{font:400 32px/1 "Do Hyeon","Noto Sans KR",sans-serif}
+.amt,.amt3{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.amt3{grid-template-columns:repeat(3,1fr)}.amt button[aria-pressed=true],.amt3 button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tb{border:2px solid;border-radius:10px;text-align:center;padding:8px 4px;font-weight:500}.tb strong{display:block;font-size:22px}
+.show{margin-bottom:10px}.show>div{border:2px solid;border-radius:10px;padding:8px 10px}.show strong{display:block}.show span{color:var(--ink);font-size:14px}.show .won{background:#eef6b8}
 .note{color:#4c5f67;font-size:14px;margin:10px 0}
 input{font:inherit;width:100%;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:10px;margin-bottom:8px}
 .mine{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:20px}.mine button{padding:0 14px;font-size:14px}#net.bad{color:var(--red);font-weight:700}
 table{width:100%;border-collapse:collapse;text-align:center}th,td{padding:8px 3px;border-bottom:1px solid var(--line)}th{font-size:14px}th:first-child,td:first-child{text-align:left}
 td.ok{background:#eef6b8}td.no{color:#84949b}
-.r{display:grid;grid-template-columns:52px 1fr 74px;gap:10px;align-items:center;margin:8px 0}.r i{display:block;height:28px;border-radius:6px;background:var(--c);min-width:4px}.r span{text-align:right;font-weight:700}
+.r em{font-style:normal;font-weight:700}.r{display:grid;grid-template-columns:62px 1fr 62px;gap:10px;align-items:center;margin:6px 0}.r i{display:block;height:22px;border-radius:6px;background:var(--c);min-width:4px}.r span{text-align:right;font-weight:700}
 .main{background:var(--ink);color:#fff;border-color:var(--ink);width:100%;min-height:56px;font-size:18px}
 .sub{width:100%;margin-top:8px}main{padding-bottom:40px}
 </style></head><body>
@@ -39,20 +43,20 @@ td.ok{background:#eef6b8}td.no{color:#84949b}
 <nav><div class="w" id="nav"></div></nav>
 <main class="w"><p class="note" id="net" role="status">연결하는 중입니다.</p><div id="v"></div></main>
 <script>{
-const DB='https://ace-betting-default-rtdb.asia-southeast1.firebasedatabase.app',Q='',T=['A','B','C','D'],R=[['AB','AB','CD','CD'],['AC','AC','BD','BD'],['AD','AD','BC','BC']],MIN=5;
-const url=p=>`${DB}/${p}.json${Q}`,$=i=>document.getElementById(i);
+const DB='https://ace-betting-default-rtdb.asia-southeast1.firebasedatabase.app',Q='',T=['A','B','C','D'],R=[['AB','AB','CD','CD'],['AC','AC','BD','BD'],['AD','AD','BC','BC']];
+// 게임 숫자: 기본금, 한 경기 최대 베팅, 단체전 단식과 복식 승리 보너스, 서브 한 번 값, 베팅 시간(분)
+const BASE=10,MAX=3,SOLO=2,DUO=3,SERVE=10,MIN=5;
+const url=p=>`${DB}/${p.split('/').map(encodeURIComponent).join('/')}.json${Q}`,$=i=>document.getElementById(i);
 const mem=(k,v)=>{try{if(v===undefined)return localStorage.getItem('ace-'+k);v===null?localStorage.removeItem('ace-'+k):localStorage.setItem('ace-'+k,v)}catch{return null}};
-const fresh=()=>({id:'g'+Date.now().toString(36),round:0,phase:'ready',closeAt:0,wins:{}});
-const clean=d=>d&&typeof d.id==='string'&&/^g[a-z0-9]+$/.test(d.id)&&d.round in R&&['ready','open','play','end'].includes(d.phase)?{...d,round:+d.round,closeAt:+d.closeAt||0,wins:d.wins||{},names:d.names&&typeof d.names==='object'?d.names:{}}:null;
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},NAME=/^[가-힣A-Za-z0-9]{1,12}$/;
+const fresh=()=>({id:'g'+Date.now().toString(36),round:0,phase:'ready',closeAt:0,wins:{},team:{},names:{},people:{}});
+const clean=d=>d&&typeof d.id==='string'&&/^g[a-z0-9]+$/.test(d.id)&&d.round in R&&['ready','open','play','end'].includes(d.phase)?{id:d.id,phase:d.phase,round:+d.round,closeAt:+d.closeAt||0,wins:obj(d.wins),team:obj(d.team),names:obj(d.names),people:Object.fromEntries(Object.entries(obj(d.people)).filter(([n,t])=>NAME.test(n)&&T.includes(t)))}:null;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-// 대진표 이름은 코드가 아니라 데이터베이스에만 저장합니다. 이름이 없으면 팀 이름을 보여 줍니다.
-const nm=(k,t)=>{const[i,j]=k.split('-'),n=s?.names[k]?.[R[i][j].indexOf(t)];return n?esc(n):`${t}팀`},has=k=>!!s?.names[k];
-const face=(k,t)=>has(k)?`${nm(k,t)}<small>${t}팀</small>`:`${t}팀 승리`;
-let s=null,bets={},me=T.includes(mem('team'))?mem('team'):null,tab='bet',pin=mem('pin'),msg='',busy=false,loaded=false,edt=false;
+let s=null,bets={},who=mem('who'),tab='bet',pin=mem('pin'),msg='',busy=false,loaded=false,edt=false,sure=false,tr=0;
 // 한 경로를 실시간으로 받아 값이 바뀔 때마다 알려 줍니다.
 function live(path,on){let v=null,es,last=0,dead=false;
  const go=()=>{if(dead)return;es?.close();es=new EventSource(url(path));last=Date.now();
-  const at=(p,d,merge)=>{const ks=p.split('/').filter(Boolean);
+  const at=(p,d,merge)=>{const ks=p.split('/').filter(Boolean).map(x=>{try{return x.includes('%')?decodeURIComponent(x):x}catch{return x}});
    if(!ks.length){v=merge?{...v,...d}:d}else{v=v&&typeof v==='object'?v:{};let o=v;for(const k of ks.slice(0,-1))o=o[k]&&typeof o[k]==='object'?o[k]:(o[k]={});const k=ks.at(-1);if(merge)o[k]={...o[k],...d};else if(d===null)delete o[k];else o[k]=d}};
   for(const n of['put','patch'])es.addEventListener(n,e=>{last=Date.now();const m=JSON.parse(e.data);at(m.path,m.data,n==='patch');net(true);on(v)});
   es.addEventListener('keep-alive',()=>{last=Date.now();net(true)});es.onerror=()=>{net(false);if(es.readyState===2)setTimeout(go,2000)}};
@@ -67,45 +71,59 @@ const push=async(n,p=pin)=>{busy=true;const c=await put('game',{pub:n,key:`${p}|
 let stop,bid;
 function take(d){loaded=true;s=clean(d);if(s&&s.id!==bid){bid=s.id;stop?.();bets={};stop=live('bets/'+bid,v=>{bets=v&&typeof v==='object'?v:{};draw()})}draw()}
 const open=()=>!!s&&s.phase==='open'&&Date.now()<s.closeAt;
-const chip=t=>`<b data-c="${t}">${t}</b>`;
-const bet=(t,k)=>{const b=(bets[k]||{})[t];return T.includes(b)?b:undefined};
-const all=()=>R.flatMap((r,i)=>r.map((p,j)=>[`${i}-${j}`,p,i,j]));
-const score=()=>{const done=s.phase==='end',o=T.map(t=>({t,win:0,hit:0,plus:0}));
- for(const[k]of all()){const w=s.wins[k];if(w)for(const x of o){if(x.t===w)x.win++;if(bet(x.t,k)===w)x.hit++}}
- const top=Math.max(...o.map(x=>x.hit));if(done&&top)for(const x of o)if(x.hit===top)x.plus=5;
- return o.map(x=>({...x,sum:x.win+x.plus}))};
+const chip=t=>`<b data-c="${t}">${t}</b>`,all=()=>R.flatMap((r,i)=>r.map((p,j)=>[`${i}-${j}`,p,i,j]));
+// 이름은 코드가 아니라 데이터베이스에만 저장합니다.
+const nm=(k,t)=>{const[i,j]=k.split('-');return s.names[k]?.[R[i][j].indexOf(t)]||`${t}팀`};
+const side=(k,n)=>{const[i,j]=k.split('-');return[...R[i][j]].find(t=>nm(k,t)===n)};
+const bet=(n,k)=>{const b=obj(obj(bets[k])[n]),[i,j]=k.split('-'),own=side(k,n);return R[i][j].includes(b.p)&&b.p&&b.n>=1&&b.n<=MAX&&Number.isInteger(b.n)&&(!own||own===b.p)?b:null};
+const solo=j=>j%2===0,tkeys=[0,1,2].flatMap(i=>[...Array(8)].map((_,j)=>[`t${i}-${j}`,R[i][j%4],i,j]));
+const bonus=t=>tkeys.reduce((a,[k,,,j])=>a+(s.team[k]===t?solo(j)?SOLO:DUO:0),0);
+// 지갑 계산: free는 지금 걸 수 있는 개수, worth는 아직 결과가 안 난 베팅까지 더한 개수입니다. 가진 것보다 많이 건 베팅은 무시합니다.
+function wallet(n){let free=BASE,lock=0,net=0;for(let i=0;i<=s.round;i++){let back=0;for(let j=0;j<4;j++){const k=`${i}-${j}`,b=bet(n,k);if(!b||b.n>free)continue;free-=b.n;const w=s.wins[k];if(!w)lock+=b.n;else if(w===b.p){back+=2*b.n;net+=b.n}else net-=b.n}free+=back}
+ const plus=bonus(s.people[n]);return{n,t:s.people[n],free:free+plus,worth:free+lock+plus,net,plus}}
+const serves=w=>Math.max(1,Math.floor(w/SERVE)),ready=()=>s&&Object.keys(s.people).length>0&&Object.keys(s.names).length===12;
 const err=()=>msg?`<p class="note" style="color:var(--red);font-weight:700" role="alert">${msg}</p>`:'';
-const mine=()=>`<div class="mine"><span>우리 팀은 ${chip(me)} 입니다</span><button id="chg" data-a="chg">팀 바꾸기</button></div>`;
 const logout='<button class="sub" id="out" data-a="out">운영자 화면 나가기</button>';
-const names=()=>edt?`<h2>대진표 이름</h2><form id="nf"><label for="nt">한 줄에 한 경기씩, 두 이름을 띄어서 12줄을 적어 주세요. 1라운드 1번 코트부터 차례대로입니다.</label><textarea id="nt" spellcheck="false">${all().map(([k,p])=>has(k)?`${nm(k,p[0])} ${nm(k,p[1])}`:'').join('\n').trim()}</textarea><p class="note">각 줄의 팀 순서: ${R.map((x,i)=>`${i+1}라운드 ${x.map(p=>p[0]+':'+p[1]).join(', ')}`).join(' / ')}</p><button class="main" id="ns">대진표 저장</button></form>`:`<button class="sub" id="ne" data-a="names">대진표 이름 ${s&&Object.keys(s.names).length?'고치기':'넣기'}</button>`;
+const sheet=()=>s?[...(Object.keys(s.people).length?T.map(t=>[t,...Object.keys(s.people).filter(n=>s.people[n]===t)].join(' ')):[]),...(Object.keys(s.names).length?all().map(([k,p])=>`${nm(k,p[0])} ${nm(k,p[1])}`):[])].join('\n'):'';
+const names=()=>edt?`<h2>명단과 대진표</h2><form id="nf"><label for="nt">처음 4줄은 팀 이름과 팀원, 다음 12줄은 한 줄에 한 경기씩 적습니다. 1라운드 1번 코트부터 차례대로입니다.</label><textarea id="nt" spellcheck="false">${esc(sheet())}</textarea><p class="note">대진의 팀 순서: ${R.map((x,i)=>`${i+1}라운드 ${x.map(p=>p[0]+':'+p[1]).join(', ')}`).join(' / ')}</p><button class="main" id="ns">명단과 대진표 저장</button></form>`:`<button class="sub" id="ne" data-a="names">명단과 대진표 ${ready()?'고치기':'넣기'}</button>`;
+function parse(t){const l=t.split('\n').map(x=>x.split(/[\s:,]+/).filter(Boolean)).filter(x=>x.length);if(l.length!==16)return`모두 16줄이어야 하는데 지금은 ${l.length}줄입니다.`;const people={},nms={};
+ for(const[i,x]of l.slice(0,4).entries()){if(x[0]!==T[i])return`${i+1}번째 줄은 ${T[i]}로 시작해야 합니다.`;for(const n of x.slice(1)){if(!NAME.test(n))return`이름에 쓸 수 없는 글자가 있습니다: ${esc(n)}`;if(people[n])return`두 번 나온 이름이 있습니다: ${esc(n)}`;people[n]=T[i]}}
+ for(const[i,[k,p]]of all().entries()){const x=l[i+4];if(x.length!==2)return`${i+5}번째 줄에는 이름이 두 개 있어야 합니다.`;for(const q of[0,1])if(people[x[q]]!==p[q])return`${i+5}번째 줄의 ${esc(x[q])}은(는) ${p[q]}팀 명단에 없습니다.`;nms[k]=x}return{people,names:nms}}
+const face=(k,t)=>`${esc(nm(k,t))}<small>${t}팀</small>`;
 const V={
-bet(){const o=open(),pick=()=>`<h2>우리 팀을 고르세요</h2><div class="teams">${T.map(t=>`<button id="me-${t}" data-c="${t}" data-a="me" data-x="${t}" aria-pressed="${me===t}">${t}팀</button>`).join('')}</div>`;if(!me)return pick();if(!s||s.phase==='ready')return mine()+'<h2>곧 시작합니다</h2><p>운영자가 베팅을 열면 이 화면에 네 경기가 나타납니다.</p>';return mine()+err()+`
-<h2>${s.phase==='end'?'게임 1이 끝났습니다':`${s.round+1}라운드, 누가 이길까요?`}</h2>`+R[s.round].map((p,j)=>{const k=`${s.round}-${j}`,b=bet(me,k),w=s.wins[k];return `<div class="m"><p>${j+1}번 코트${w?` · ${nm(k,w)} 승리${b===w?', 맞혔습니다':b?', 틀렸습니다':''}`:''}</p><div class="p">${[...p].map(t=>`<button id="b-${k}-${t}" data-c="${t}" data-a="bet" data-k="${k}" data-x="${t}" aria-pressed="${b===t}" ${o?'':'disabled'}>${face(k,t)}</button>`).join('')}</div></div>`}).join('')+
-`<p class="note">${o?`${R[s.round].filter((_,j)=>bet(me,`${s.round}-${j}`)).length}/4 경기를 골랐습니다. 마감 전까지 바꿀 수 있고, 마지막에 고른 것이 팀의 선택입니다.`:'베팅이 마감되어 바꿀 수 없습니다. 다른 팀의 선택은 현황판에 있습니다.'}</p>`},
-board(){if(!s||s.phase==='ready')return '<h2>아직 시작 전입니다</h2><p>첫 베팅이 열리면 팀별 예측과 코인이 여기에 나타납니다.</p>';const q=score(),mx=Math.max(1,...q.map(x=>x.sum)),o=open();return `<h2>모은 코인</h2>`+[...q].sort((a,b)=>b.sum-a.sum||b.hit-a.hit).map(x=>`<div class="r" data-c="${x.t}">${chip(x.t)}<i style="width:${x.sum/mx*100}%"></i><span>${x.sum}개</span></div>`).join('')+
-`<p class="note">경기에서 이기면 1개, 세 라운드가 끝나고 승자를 가장 많이 맞힌 팀은 5개를 받습니다.</p><h2>팀별 예측</h2><table><thead><tr><th>경기</th>${T.map(t=>`<th>${t}팀</th>`).join('')}<th>승리</th></tr></thead><tbody>`+all().filter(a=>a[2]<=s.round).map(([k,p,i,j])=>`<tr><td>${i+1}R ${j+1}번${has(k)?'':` ${p[0]}:${p[1]}`}</td>${T.map(t=>{const b=bet(t,k),w=s.wins[k],hid=i===s.round&&o;return `<td class="${w?b===w?'ok':'no':''}">${hid?(b?'완료':'–'):b?has(k)?nm(k,b):b:'–'}</td>`}).join('')}<td>${s.wins[k]?has(k)?`<b class="n" data-c="${s.wins[k]}">${nm(k,s.wins[k])}</b>`:chip(s.wins[k]):'–'}</td></tr>`).join('')+
-`<tr><td><strong>맞힌 수</strong></td>${q.map(x=>`<td><strong>${x.hit}</strong></td>`).join('')}<td></td></tr></tbody></table>${o?'<p class="note">이번 라운드의 선택은 마감되면 모두 공개됩니다.</p>':''}`},
-admin(){if(!pin)return `<h2>운영자 로그인</h2><form id="lf"><label for="pw">운영자 비밀번호</label><input id="pw" type="password" autocomplete="off" required><button class="main" id="login">들어가기</button></form>`+err();if(!s||s.phase==='ready')return `<h2>1라운드 준비</h2><p>모두 접속하면 베팅을 여세요. 열린 뒤 ${MIN}분이 지나면 자동으로 마감됩니다.</p><button class="main" id="start" data-a="start">1라운드 베팅 열기 (${MIN}분)</button>`+err()+names()+logout;const o=open(),ks=R[s.round].map((_,j)=>`${s.round}-${j}`),full=ks.every(k=>s.wins[k]);
-let h=`<h2>${s.round+1}라운드 진행</h2>`+err();
-if(s.phase==='end')h+='<p>세 라운드가 모두 끝났습니다. 현황판에서 순위를 확인하세요.</p>';
-else if(o)h+='<button class="main" id="close" data-a="close">지금 마감하고 경기 시작</button>';
-else h+=`<p>경기가 끝난 코트부터 이긴 팀을 누르세요.</p>`;
-if(!o)h+=ks.map((k,j)=>`<div class="m"><p>${j+1}번 코트</p><div class="p">${[...R[s.round][j]].map(t=>`<button id="w-${k}-${t}" data-c="${t}" data-a="win" data-k="${k}" data-x="${t}" aria-pressed="${s.wins[k]===t}" ${s.phase==='end'?'disabled':''}>${face(k,t)}</button>`).join('')}</div></div>`).join('')+(s.phase==='end'?'':`<button class="main" id="next" data-a="next" ${full?'':'disabled'}>${s.round<2?`${s.round+2}라운드 베팅 열기 (${MIN}분)`:'게임 1 끝내기'}</button><button class="sub" id="re" data-a="reopen">베팅 1분 더 받기</button>`);
-if(s.phase==='end')h+='<button class="sub" id="back" data-a="back">3라운드 결과 고치기</button>';
-return h+`<button class="sub" id="reset" data-a="reset">${sure?'한 번 더 누르면 모두 지워집니다':'처음부터 다시'}</button>`+names()+logout}};
-let sure=false;
-function parse(t){const l=t.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>x.split(/[\s:,]+/).filter(Boolean));if(l.length!==12||l.some(x=>x.length!==2||x.some(n=>n.length>12)))return null;return Object.fromEntries(all().map(([k],i)=>[k,l[i]]))}
-const edit=f=>{const n=JSON.parse(JSON.stringify(s));f(n);return push(n)},soon=m=>Date.now()+m*6e4;
-const A={me:d=>{me=d.x;mem('team',me)},chg:()=>{me=null;mem('team',null)},tab:d=>{tab=d.x;sure=false;msg='';edt=false},names:()=>{edt=true},out:()=>{pin=null;mem('pin',null)},
-async bet(d){if(!open())return;const t=me,o=bet(t,d.k),gid=bid;if(o===d.x)return;(bets[d.k]??={})[t]=d.x;msg='';draw();const c=await put(`bets/${gid}/${d.k}/${t}`,d.x);
- if(c!==200&&gid===bid){if(bet(t,d.k)===d.x){if(o)bets[d.k][t]=o;else delete bets[d.k][t]}msg=c===401||c===403?'이미 마감되어 저장되지 않았습니다.':'저장하지 못했습니다. 다시 눌러 주세요.'}},
-start:()=>{const n=s||fresh();return push({...n,round:0,phase:'open',closeAt:soon(MIN)})},close:()=>edit(n=>{n.phase='play'}),
-win:d=>edit(n=>{n.phase=n.phase==='open'?'play':n.phase;if(n.wins[d.k]===d.x)delete n.wins[d.k];else n.wins[d.k]=d.x}),
+bet(){if(!ready())return'<h2>준비 중입니다</h2><p>운영자가 명단을 넣으면 이름을 고를 수 있습니다.</p>';
+ if(!s.people[who])return`<h2>누구신가요?</h2><p class="note">테니스를 안 치는 사람도 본인 이름으로 참여합니다.</p>`+T.map(t=>`<div class="ppl">${Object.keys(s.people).filter(n=>s.people[n]===t).map(n=>`<button id="me-${esc(n)}" data-c="${t}" data-a="me" data-x="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('');
+ const w=wallet(who),o=open(),top=`<div class="mine"><span>${chip(w.t)} ${esc(who)}</span><button id="chg" data-a="chg">이름 바꾸기</button></div><div class="purse"><span>${o?'지금 걸 수 있는 초콜릿':'내 초콜릿'}</span><strong>${o?w.free:w.worth}개</strong></div>`+err();
+ if(s.phase==='ready')return top+`<h2>곧 시작합니다</h2><p>기본금 ${BASE}개로 시작합니다. 맞히면 건 만큼 더 받고, 틀리면 건 만큼 잃습니다.</p>`;
+ if(s.phase==='end')return top+`<h2>게임 3에서 서브 ${serves(w.worth)}번</h2><p>베팅으로 ${w.net>0?'+':''}${w.net}개, 단체전으로 +${w.plus}개를 모았습니다. 초콜릿 ${SERVE}개가 서브 한 번이고, 모자라도 한 번은 칩니다.</p>`;
+ return top+`<h2>${s.round+1}라운드, 누가 이길까요?</h2>`+R[s.round].map((p,j)=>{const k=`${s.round}-${j}`,b=bet(who,k),r=s.wins[k],own=side(k,who),room=w.free+(b?b.n:0);
+  return`<div class="m"><p>${j+1}번 코트${r?` · ${esc(nm(k,r))} 승리${b?b.p===r?`, +${b.n}개`:`, -${b.n}개`:''}`:own?' · 내 경기라 나에게만 걸 수 있습니다':''}</p><div class="p">${[...p].map(t=>`<button id="b-${k}-${t}" data-c="${t}" data-a="pick" data-k="${k}" data-x="${t}" aria-pressed="${b?.p===t}" ${o&&(!own||own===t)&&room>0?'':'disabled'}>${face(k,t)}</button>`).join('')}</div>${b?o?`<div class="amt">${[1,2,3].map(n=>`<button id="n-${k}-${n}" data-a="amt" data-k="${k}" data-x="${n}" aria-pressed="${b.n===n}" ${n<=room?'':'disabled'}>${n}개</button>`).join('')}<button id="x-${k}" data-a="drop" data-k="${k}">취소</button></div>`:r?'':`<p class="note">${b.n}개를 걸었습니다.</p>`:''}</div>`}).join('')+
+ `<p class="note">${o?`이름을 누르면 1개가 걸립니다. 한 경기에 ${MAX}개까지 걸 수 있고, 마감 전까지 바꿀 수 있습니다. 안 걸어도 됩니다.`:'베팅이 마감되었습니다. 누가 어디에 걸었는지는 현황판에 있습니다.'}</p>`},
+board(){if(!ready())return'<h2>아직 시작 전입니다</h2><p>명단이 들어오면 초콜릿 순위가 여기에 나타납니다.</p>';const q=Object.keys(s.people).map(wallet).sort((a,b)=>b.worth-a.worth||a.n.localeCompare(b.n,'ko')),mx=Math.max(1,q[0].worth),o=open();
+ let h='';if(s.phase==='end')h+=`<h2>단체전 보너스</h2><div class="teams">${T.map(t=>`<div data-c="${t}" class="tb">${t}팀<strong>+${bonus(t)}</strong></div>`).join('')}</div><p class="note">팀원 모두가 똑같이 받은 개수입니다.</p>`;
+ else if(s.phase!=='ready')h+=`<h2>${s.round+1}라운드 베팅</h2>`+(o?`<p>지금까지 ${Object.keys(s.people).filter(n=>R[s.round].some((_,j)=>bet(n,`${s.round}-${j}`))).length}명이 걸었습니다. 누가 어디에 걸었는지는 마감되면 공개됩니다.</p>`:R[s.round].map((p,j)=>{const k=`${s.round}-${j}`;return`<div class="p show">${[...p].map(t=>{const l=Object.keys(s.people).map(n=>[n,bet(n,k)]).filter(x=>x[1]?.p===t);return`<div data-c="${t}" class="${s.wins[k]===t?'won':''}"><strong>${esc(nm(k,t))}${s.wins[k]===t?' 승리':''}</strong><span>${l.length?l.map(([n,b])=>`${esc(n)} ${b.n}`).join(', '):'건 사람 없음'}</span></div>`}).join('')}</div>`}).join(''));
+ return h+`<h2>초콜릿 순위</h2>`+q.map(x=>`<div class="r" data-c="${x.t}"><em>${esc(x.n)}</em><i style="width:${x.worth/mx*100}%"></i><span>${x.worth}개</span></div>`).join('')+`<p class="note">초콜릿 ${SERVE}개가 게임 3의 서브 한 번입니다. 모자라도 한 번은 칩니다.</p>`},
+admin(){if(!pin)return`<h2>운영자 로그인</h2><form id="lf"><label for="pw">운영자 비밀번호</label><input id="pw" type="password" autocomplete="off" required><button class="main" id="login">들어가기</button></form>`+err();
+ if(!s||s.phase==='ready')return`<h2>1라운드 준비</h2><p>${ready()?`${Object.keys(s.people).length}명이 등록되어 있습니다. 모두 접속하면 베팅을 여세요. 열린 뒤 ${MIN}분이 지나면 자동으로 마감됩니다.`:'먼저 명단과 대진표를 넣어 주세요.'}</p><button class="main" id="start" data-a="start" ${ready()?'':'disabled'}>1라운드 베팅 열기 (${MIN}분)</button>`+err()+names()+logout;
+ const o=open(),ks=R[s.round].map((_,j)=>`${s.round}-${j}`),full=ks.every(k=>s.wins[k]),pair=(k,p,w,a,txt)=>`<div class="p">${[...p].map(t=>`<button id="w-${k}-${t}" data-c="${t}" data-a="${a}" data-k="${k}" data-x="${t}" aria-pressed="${w===t}">${txt(t)}</button>`).join('')}</div>`;
+ let h='';
+ if(s.phase==='end'){h=`<h2>단체전 결과</h2><p>이긴 팀을 누르면 팀원 모두에게 단식 ${SOLO}개, 복식 ${DUO}개가 들어갑니다. 잘못 눌렀으면 한 번 더 누르세요.</p><div class="amt3">${[0,1,2].map(i=>`<button id="tr-${i}" data-a="tr" data-x="${i}" aria-pressed="${tr===i}">${i+1}라운드</button>`).join('')}</div>`+err()+tkeys.filter(x=>x[2]===tr).map(([k,p,,j])=>`<div class="m"><p>${j<4?'전반':'후반'} ${j%4+1}번 코트 ${solo(j)?'단식':'복식'}</p>${pair(k,p,s.team[k],'twin',t=>`${t}팀 승리`)}</div>`).join('')+'<button class="sub" id="back" data-a="back">게임 1 결과 고치기</button>'}
+ else{h=`<h2>${s.round+1}라운드 진행</h2>`+err();if(o)h+='<button class="main" id="close" data-a="close">지금 마감하고 경기 시작</button>';
+  else h+='<p>경기가 끝난 코트부터 이긴 사람을 누르세요. 초콜릿은 자동으로 계산됩니다.</p>'+ks.map((k,j)=>`<div class="m"><p>${j+1}번 코트</p>${pair(k,R[s.round][j],s.wins[k],'win',t=>face(k,t))}</div>`).join('')+`<button class="main" id="next" data-a="next" ${full?'':'disabled'}>${s.round<2?`${s.round+2}라운드 베팅 열기 (${MIN}분)`:'게임 1 끝내기'}</button><button class="sub" id="re" data-a="reopen">이번 라운드 베팅 1분 더 받기</button>`}
+ return h+`<button class="sub" id="reset" data-a="reset">${sure?'한 번 더 누르면 모두 지워집니다':'처음부터 다시'}</button>`+names()+logout}};
+const edit=f=>{const n=JSON.parse(JSON.stringify(s));f(n);return push(n)},soon=m=>Date.now()+m*6e4,flip=(o,k,x)=>{if(o[k]===x)delete o[k];else o[k]=x};
+async function lay(k,v){if(!open())return;const n=who,gid=bid,old=obj(bets[k])[n];const at=x=>{bets[k]=obj(bets[k]);if(x)bets[k][n]=x;else delete bets[k][n]};at(v);msg='';draw();const c=await put(`bets/${gid}/${k}/${n}`,v);
+ if(c!==200&&gid===bid){at(old);msg=c===401||c===403?'이미 마감되어 저장되지 않았습니다.':'저장하지 못했습니다. 다시 눌러 주세요.'}}
+const A={me:d=>{who=d.x;mem('who',who)},chg:()=>{who=null;mem('who',null)},tab:d=>{tab=d.x;sure=false;msg='';edt=false},names:()=>{edt=true},out:()=>{pin=null;mem('pin',null)},tr:d=>{tr=+d.x},
+pick:d=>{const b=bet(who,d.k);return b?.p===d.x?undefined:lay(d.k,{p:d.x,n:b?b.n:1})},amt:d=>{const b=bet(who,d.k);return b&&b.n!==+d.x?lay(d.k,{p:b.p,n:+d.x}):undefined},drop:d=>lay(d.k,null),
+start:()=>edit(n=>{n.round=0;n.phase='open';n.closeAt=soon(MIN)}),close:()=>edit(n=>{n.phase='play'}),
+win:d=>edit(n=>{n.phase='play';flip(n.wins,d.k,d.x)}),twin:d=>edit(n=>flip(n.team,d.k,d.x)),
 next:()=>edit(n=>{if(n.round<2){n.round++;n.phase='open';n.closeAt=soon(MIN)}else n.phase='end'}),
 reopen:()=>edit(n=>{for(let j=0;j<4;j++)delete n.wins[`${n.round}-${j}`];n.phase='open';n.closeAt=soon(1)}),back:()=>edit(n=>{n.phase='play'}),
-reset:()=>{if(!sure){sure=true;return}sure=false;return push({...fresh(),names:s?.names||{}})}};
+reset:()=>{if(!sure){sure=true;return}sure=false;return push({...fresh(),names:s?.names||{},people:s?.people||{}})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||busy)return;const p=A[b.dataset.a](b.dataset);draw();p?.then(draw)});
-document.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;if(e.target.id==='nf'){const m=parse($('nt').value);if(!m)msg='두 이름씩 정확히 12줄이어야 합니다. 빈칸과 줄 수를 확인해 주세요.';else if(await push({...(s||fresh()),names:m})===200)edt=false;return draw()}const p=$('pw').value.trim();if(!p)return;if(!loaded){msg='아직 연결 중입니다. 잠시 뒤 다시 눌러 주세요.';return draw()}if(await push(s||fresh(),p)===200){pin=p;mem('pin',p)}draw()});
+document.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;if(e.target.id==='nf'){const m=parse($('nt').value);if(typeof m==='string')msg=m;else if(await push({...(ready()?s:fresh()),...m})===200)edt=false;return draw()}
+ const p=$('pw').value.trim();if(!p)return;if(!loaded){msg='아직 연결 중입니다. 잠시 뒤 다시 눌러 주세요.';return draw()}if(await push(s||fresh(),p)===200){pin=p;mem('pin',p)}draw()});
 let was;
 function clock(){const o=open(),n=o?Math.max(0,Math.ceil((s.closeAt-Date.now())/1e3)):0,p=s?.phase;$('clk').textContent=!s||p==='ready'?'준비 중':o?`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`:p==='end'?'끝':'경기 중';$('st').textContent=!s||p==='ready'?'게임 1':p==='end'?'게임 1 종료':`${s.round+1}라운드 ${o?'베팅 마감까지':'베팅 마감'}`;if(was!==o){was=o;return true}}
 // 내용이 바뀐 때에만 다시 그려서, 누르는 도중에 버튼이 사라지지 않게 합니다.
